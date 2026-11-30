@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"golang.org/x/net/html"
 )
 
 // if the reponse is valid, we can then return and
@@ -27,8 +29,28 @@ func urlResponse(url string) (*http.Response, error) {
 	return resp, err
 }
 
-func parseHTML(body io.Reader) ([]string, error) {
+func parseHTMLBody(body io.Reader) ([]string, error) {
+	var links []string
+	doc, err := html.Parse(body)
+	if err != nil {
+		return nil, err
+	}
 
+	// parsing
+	for n := range doc.Descendants() {
+		if n.Type == html.ElementNode && n.Data == "a" {
+			// parse till we find the url (link)
+			for _, attr := range n.Attr {
+				// check whether this is an href attribute
+				if attr.Key == "href" {
+					// add it to links
+					links = append(links, attr.Val)
+				}
+			}
+		}
+	}
+
+	return links, nil
 }
 
 func main() {
