@@ -54,5 +54,20 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 }
 
 func main() {
+	url := "http://localhost:8080"
 
+	resp, err := urlResponse(url)
+	if err != nil {
+		fmt.Println("Response Error: ", err)
+		return
+	}
+	defer resp.Body.Close()
+
+	links, err := parseHTMLBody(resp.Body)
+	if err != nil {
+		fmt.Println("Parse Error: ", err)
+		return
+	}
+
+	fmt.Println("Links: ", links)
 }
