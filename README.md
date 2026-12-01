@@ -80,7 +80,6 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 	return links, nil
 }
 ```
-
 **Details for `parseHTMLBody`**
 `html.Parse()` reads the HTML content and builds the node tree. So `doc` will be in the structure of tree nodes.
 
@@ -89,6 +88,43 @@ if err from `html.Parse(body)` is not nil, then we have an error, return nil and
 Now into the parsing. We will Iterate over every tree node for HTML elements. If at any point the node contains a starting `<a>` element node. then that means the next thing we need to look for is `href` (`<a href="....."`). If the following attributes after `a` is an `href`, then we can append it to our links slice.
 
 Once the loop finishes, we can return every link we have seen and return nil for the error.
+
+
+`func main()`
+- used to run the actual program
+
+full function (for now)
+```
+func main() {
+	url := "http://localhost:8080"
+
+	resp, err := urlResponse(url)
+	if err != nil {
+		fmt.Println("Response Error: ", err)
+		return
+	}
+	defer resp.Body.Close()
+
+	links, err := parseHTMLBody(resp.Body)
+	if err != nil {
+		fmt.Println("Parse Error: ", err)
+		return
+	}
+
+	fmt.Println("Links: ", links)
+}
+```
+
+**Details for `main`**
+For now, I wrote the code to test the current functions. Here is the current output
+
+```
+Server Status:  200 OK
+Links:  [/about /nirvana https://youtube.com/@dreamsofcode]
+```
+
+### Next Step
+Next to actually traverse the links, I will need to implement a web crawler. That way they can also run these functions to test whether the links we have and will gather, are dead or not.
 
 # Design
 After taking a look at the functions section. The goal is to have `urlResponse(url string) (*http.Response, error)` to be called for each crawler. That way we can use it to determine at what point(s) contain dead links.
