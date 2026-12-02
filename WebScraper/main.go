@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 
 	"golang.org/x/net/html"
 )
@@ -98,11 +99,77 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 }
 
 // use the other two functions with the web crawler
+// idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
 func crawl(startURL string) (*http.Response, error) {
-	// idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
-	resp, err := urlResponse(startURL)
+	start, err := url.Parse(startURL)
 
-	return resp, err
+	if err != nil {
+		return nil, err
+	}
+
+	// initialize queue
+	queue := Queue{}
+	queue.Enqueue(startURL)
+
+	// initialize visited map
+	visited := make(map[string]bool)
+	// run bfs
+	for !queue.isEmpty() {
+		currentURL, err := queue.Dequeue()
+		if err != nil {
+			return nil, err
+		}
+
+		if visited[currentURL] { // if it is visited we don't need to do anything just skip
+			continue
+		}
+
+		visited[currentURL] = true
+
+		resp, err := urlResponse(currentURL)
+		if err != nil {
+			return resp, err
+		}
+
+		links, err := parseHTMLBody(resp.Body)
+		if err != nil {
+			return nil, err
+		}
+
+		for i := 0; i < len(links); i++ {
+			currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
+			if err != nil {
+				return nil, err
+			}
+
+			resolvedURL, err := currentPageURL.Parse(links[i])
+			if err != nil {
+				return nil, err
+			}
+
+			// if the base hostname url is the same for both add it to the queue
+			if resolvedURL.Hostname() == start.Hostname() {
+				queue.Enqueue(resolvedURL.String())
+			} else {
+				err := checkExternalLink(resolvedURL.String())
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+
+	return nil, nil
+}
+
+func checkExternalLink(link string) error {
+	resp, err := urlResponse(link)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
 }
 
 func main() {
