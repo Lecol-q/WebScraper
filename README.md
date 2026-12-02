@@ -125,6 +125,105 @@ Server Status:  200 OK
 Links:  [/about /nirvana https://youtube.com/@dreamsofcode]
 ```
 
+# Queue Struct
+Since `parseHTMLBody()` is parsing the results into tree nodes, I will use a Queue to perform BFS for the web crawler.
+
+```
+type Queue struct {
+	elements []string
+}
+```
+
+**Details for `type Queue struct`**
+
+The Queue takes a slice of strings called elements, which in this case will hold the URLs from parsing.
+
+
+### Queue Methods
+Honestly, I did not know GO had methods but this is very nice because we can use that to easily create our Queue data structure.
+
+The methods include `Enqueue()`, `Dequeue()`, `getLenth()`, `isEmpty()`, and `peek()`
+
+Now I will go into each method briefly
+
+GO lang's syntax for a method is: 
+```
+func (receiver_name Type) method_name(parameter_list) (return_type) {
+
+}
+```
+
+All of the following methods will take in the receiver type `Queue`
+
+#### `func (q *Queue) Enqueue(elem string)`
+
+full method
+
+```
+func (q *Queue) Enqueue(elem string) {
+	q.elements = append(q.elements, elem)
+}
+```
+
+**Details for `func (q *Queue) Enqueue(elem string)`**
+the method will append the input `elem` into q.elements (Queue's elements slice)
+
+#### `func (q *Queue) Dequeue() (string, error)`
+
+full method
+```
+func (q *Queue) Dequeue() (string, error) {
+	if q.isEmpty() {
+		return "", errors.New("Queue is empty. nothing to dequeue")
+	}
+	element := q.elements[0]
+	// edge checking
+	if q.getLength() == 1 {
+		q.elements = nil
+		return q.elements[0], nil
+	}
+	// creates a new slice for everything at 1 and after
+	q.elements = q.elements[1:]
+	return element, nil
+}
+```
+
+**Details for `func (q *Queue) Dequeue() (string, error)`**
+The method checks two edge cases. 
+- If the q is, empty return
+- If the q's length is 1 then, we can set it to nil
+
+Finally, if netiher are true, q.elements become everything from 1th index and so on
+
+#### `func (q *Queue) getLength() int`
+
+full function
+
+```
+func (q *Queue) getLength() int {
+	return len(q.elements)
+}
+```
+
+**Details for `func (q *Queue) getLength() int`**
+The method returns the len of q.elements
+
+#### `func (q *Queue) peek() (string, error)`
+
+full function
+```
+func (q *Queue) peek() (string, error) {
+	if q.isEmpty() {
+		return "", errors.New("Empty Queue")
+	}
+	return q.elements[0], nil
+}
+```
+
+**Details for `func (q *Queue) peek() (string, error)`**
+- if the q is empty return
+other wise, return the 0th index of q.elements
+
 ### Next Step
 Next to actually traverse the links, I will need to implement a web crawler. That way they can also run these functions to test whether the links we have and will gather, are dead or not.
 
@@ -139,6 +238,12 @@ https://pkg.go.dev/golang.org/x/net/html
 https://nelson.cloud/validate-http-status-codes-in-go-using-built-in-constants/
 
 https://pkg.go.dev/github.com/paconte/gocrawler/crawler
+
+https://www.geeksforgeeks.org/go-language/queue-in-go-language/
+
+https://www.geeksforgeeks.org/go-language/methods-in-golang/
+
+
 
 #
 This version of WebScraper is being developed by @lecol
