@@ -1,12 +1,56 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 
 	"golang.org/x/net/html"
 )
+
+// queue data structure
+type Queue struct {
+	elements []string
+}
+
+// queue functionality includes: Enqueue, Dequeue, peek, isEmpty
+
+// methods for Queue
+// q is the receiver, Enqueue is the name. Since Enqueue adds elements we don't need to return anything
+func (q *Queue) Enqueue(elem string) {
+	q.elements = append(q.elements, elem)
+}
+
+func (q *Queue) Dequeue() (string, error) {
+	if q.isEmpty() {
+		return "", errors.New("Queue is empty. nothing to dequeue")
+	}
+	element := q.elements[0]
+	// edge checking
+	if q.getLength() == 1 {
+		q.elements = nil
+		return q.elements[0], nil
+	}
+	// creates a new slice for everything at 1 and after
+	q.elements = q.elements[1:]
+	return element, nil
+}
+
+func (q *Queue) getLength() int {
+	return len(q.elements)
+}
+
+func (q *Queue) isEmpty() bool {
+	return len(q.elements) == 0
+}
+
+func (q *Queue) peek() (string, error) {
+	if q.isEmpty() {
+		return "", errors.New("Empty Queue")
+	}
+	return q.elements[0], nil
+}
 
 // if the reponse is valid, we can then return and
 // pass into a parser
@@ -51,6 +95,14 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 	}
 
 	return links, nil
+}
+
+// use the other two functions with the web crawler
+func crawl(startURL string) (*http.Response, error) {
+	// idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
+	resp, err := urlResponse(startURL)
+
+	return resp, err
 }
 
 func main() {
