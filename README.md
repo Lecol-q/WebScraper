@@ -16,7 +16,7 @@ Since WebScraper is only for html web pages, WebScraper can expand to JavaScript
 
 
 # Functions (so far)
-`func urlResponse(url string) (*http.Response, error)` 
+## `func urlResponse(url string) (*http.Response, error)` 
 - is used to make a request and returns the `*http.Response` and an `error`
 
 full function
@@ -52,7 +52,7 @@ Since the project specifies that any status code that is 4xx-5xx is a dead link 
 
 if neither of those are true we will just return the response and the err which in this case is nil
 
-`func parseHTML(body io.Reader) ([]string, error)`
+## `func parseHTML(body io.Reader) ([]string, error)`
 - will be used to parse the HTML to find the body and href link
 
 ```
@@ -89,8 +89,53 @@ Now into the parsing. We will Iterate over every tree node for HTML elements. If
 
 Once the loop finishes, we can return every link we have seen and return nil for the error.
 
+## Crawl Function
 
-`func main()`
+Here is the idea for the algorithm. It uses BFS to traverse
+
+```
+while queue is not empty:
+
+    currentURL = dequeue()
+
+    if currentURL was already visited:
+        continue
+
+    mark currentURL as visited
+
+    response = fetch(currentURL)
+
+    if response is unsuccessful:
+        continue
+
+    links = parse(response body)
+
+    for each link:
+        if link belongs to same domain:
+            enqueue(link)
+        else:
+            check external link without crawling it
+```
+
+implementation details soon to come
+
+## `func checkExternalLink(link string) error`
+- Helper function for when the `crawl` function resolves URLs that are not the same as the starting URL
+
+full function
+```
+func checkExternalLink(link string) error {
+	resp, err := urlResponse(link)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return nil
+}
+```
+
+## `func main()`
 - used to run the actual program
 
 full function (for now)
@@ -139,7 +184,7 @@ type Queue struct {
 The Queue takes a slice of strings called elements, which in this case will hold the URLs from parsing.
 
 
-### Queue Methods
+# Queue Methods
 Honestly, I did not know GO had methods but this is very nice because we can use that to easily create our Queue data structure.
 
 The methods include `Enqueue()`, `Dequeue()`, `getLenth()`, `isEmpty()`, and `peek()`
@@ -155,7 +200,7 @@ func (receiver_name Type) method_name(parameter_list) (return_type) {
 
 All of the following methods will take in the receiver type `Queue`
 
-#### `func (q *Queue) Enqueue(elem string)`
+## `func (q *Queue) Enqueue(elem string)`
 
 full method
 
@@ -168,7 +213,7 @@ func (q *Queue) Enqueue(elem string) {
 **Details for `func (q *Queue) Enqueue(elem string)`**
 the method will append the input `elem` into q.elements (Queue's elements slice)
 
-#### `func (q *Queue) Dequeue() (string, error)`
+## `func (q *Queue) Dequeue() (string, error)`
 
 full method
 ```
@@ -195,7 +240,7 @@ The method checks two edge cases.
 
 Finally, if netiher are true, q.elements become everything from 1th index and so on
 
-#### `func (q *Queue) getLength() int`
+## `func (q *Queue) getLength() int`
 
 full function
 
@@ -208,7 +253,7 @@ func (q *Queue) getLength() int {
 **Details for `func (q *Queue) getLength() int`**
 The method returns the len of q.elements
 
-#### `func (q *Queue) peek() (string, error)`
+## `func (q *Queue) peek() (string, error)`
 
 full function
 ```
@@ -224,37 +269,6 @@ func (q *Queue) peek() (string, error) {
 - if the q is empty return
 other wise, return the 0th index of q.elements
 
-
-#### Crawl Function
-
-Here is the idea for the algorithm. It uses BFS to traverse
-
-```
-while queue is not empty:
-
-    currentURL = dequeue()
-
-    if currentURL was already visited:
-        continue
-
-    mark currentURL as visited
-
-    response = fetch(currentURL)
-
-    if response is unsuccessful:
-        continue
-
-    links = parse(response body)
-
-    for each link:
-        if link belongs to same domain:
-            enqueue(link)
-        else:
-            check external link without crawling it
-```
-
-### Next Step
-Next to actually traverse the links, I will need to implement a web crawler. That way they can also run these functions to test whether the links we have and will gather, are dead or not.
 
 # Design
 After taking a look at the functions section. The goal is to have `urlResponse(url string) (*http.Response, error)` to be called for each crawler. That way we can use it to determine at what point(s) contain dead links.
