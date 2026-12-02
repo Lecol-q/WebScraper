@@ -224,6 +224,35 @@ func (q *Queue) peek() (string, error) {
 - if the q is empty return
 other wise, return the 0th index of q.elements
 
+
+#### Crawl Function
+
+Here is the idea for the algorithm. It uses BFS to traverse
+
+```
+while queue is not empty:
+
+    currentURL = dequeue()
+
+    if currentURL was already visited:
+        continue
+
+    mark currentURL as visited
+
+    response = fetch(currentURL)
+
+    if response is unsuccessful:
+        continue
+
+    links = parse(response body)
+
+    for each link:
+        if link belongs to same domain:
+            enqueue(link)
+        else:
+            check external link without crawling it
+```
+
 ### Next Step
 Next to actually traverse the links, I will need to implement a web crawler. That way they can also run these functions to test whether the links we have and will gather, are dead or not.
 
@@ -242,6 +271,8 @@ https://pkg.go.dev/github.com/paconte/gocrawler/crawler
 https://www.geeksforgeeks.org/go-language/queue-in-go-language/
 
 https://www.geeksforgeeks.org/go-language/methods-in-golang/
+
+https://go.dev/pkg/net/url/?m=old#URL.ResolveReference
 
 
 
