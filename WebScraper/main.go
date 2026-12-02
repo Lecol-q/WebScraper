@@ -100,11 +100,11 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 
 // use the other two functions with the web crawler
 // idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
-func crawl(startURL string) (*http.Response, error) {
+func crawl(startURL string) error {
 	start, err := url.Parse(startURL)
 
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	// initialize queue
@@ -117,7 +117,7 @@ func crawl(startURL string) (*http.Response, error) {
 	for !queue.isEmpty() {
 		currentURL, err := queue.Dequeue()
 		if err != nil {
-			return nil, err
+			return err
 		}
 
 		if visited[currentURL] { // if it is visited we don't need to do anything just skip
@@ -128,23 +128,24 @@ func crawl(startURL string) (*http.Response, error) {
 
 		resp, err := urlResponse(currentURL)
 		if err != nil {
-			return resp, err
+			return err
 		}
 
 		links, err := parseHTMLBody(resp.Body)
+		resp.Body.Close()
 		if err != nil {
-			return nil, err
+			return err
 		}
 
 		for i := 0; i < len(links); i++ {
 			currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
 			if err != nil {
-				return nil, err
+				return err
 			}
 
 			resolvedURL, err := currentPageURL.Parse(links[i])
 			if err != nil {
-				return nil, err
+				return err
 			}
 
 			// if the base hostname url is the same for both add it to the queue
@@ -153,13 +154,13 @@ func crawl(startURL string) (*http.Response, error) {
 			} else {
 				err := checkExternalLink(resolvedURL.String())
 				if err != nil {
-					return nil, err
+					return err
 				}
 			}
 		}
 	}
 
-	return nil, nil
+	return nil
 }
 
 func checkExternalLink(link string) error {
