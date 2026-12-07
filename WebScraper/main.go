@@ -67,6 +67,7 @@ func urlResponse(url string) (*http.Response, error) {
 	}
 
 	fmt.Println("Server Status: ", resp.Status)
+	fmt.Println("URL: ", url)
 	return resp, err
 }
 
@@ -133,7 +134,6 @@ func crawl(startURL string) ([]string, error) {
 		if 400 <= resp.StatusCode {
 			deadlinks = append(deadlinks, currentURL)
 			fmt.Println("Found a deadlink: ", currentURL)
-			fmt.Println("Server status: ", resp.Status)
 
 			resp.Body.Close()
 			continue
@@ -165,10 +165,15 @@ func crawl(startURL string) ([]string, error) {
 					queue.Enqueue(resolvedURL.String())
 				}
 			} else {
-				err := checkExternalLink(resolvedURL.String())
-				if err != nil {
-					deadlinks = append(deadlinks, resolvedURL.String())
-					continue
+				if visited[resolvedURL.String()] != true {
+					visited[resolvedURL.String()] = true
+					err := checkExternalLink(resolvedURL.String())
+
+					if err != nil {
+						visited[resolvedURL.String()] = true
+						deadlinks = append(deadlinks, resolvedURL.String())
+						continue
+					}
 				}
 			}
 		}
