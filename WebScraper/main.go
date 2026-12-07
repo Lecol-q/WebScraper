@@ -2,10 +2,12 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 
 	"golang.org/x/net/html"
 )
@@ -31,7 +33,7 @@ func (q *Queue) Dequeue() (string, error) {
 	// edge checking
 	if q.getLength() == 1 {
 		q.elements = nil
-		return q.elements[0], nil
+		return element, nil
 	}
 	// creates a new slice for everything at 1 and after
 	q.elements = q.elements[1:]
@@ -95,10 +97,11 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 // use the other two functions with the web crawler
 // idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
 func crawl(startURL string) ([]string, error) {
-	deadlinks := []string{}
+	deadlinks := make([]string, 0)
 	start, err := url.Parse(startURL)
 
 	if err != nil {
+		fmt.Println("Invalid starting URL")
 		return deadlinks, err
 	}
 
@@ -121,7 +124,8 @@ func crawl(startURL string) ([]string, error) {
 		resp, err := urlResponse(currentURL)
 
 		if err != nil {
-			return deadlinks, err
+			deadlinks = append(deadlinks, currentURL)
+			continue
 		}
 
 		// any 400 and 500 responses are invalid
@@ -130,7 +134,9 @@ func crawl(startURL string) ([]string, error) {
 			deadlinks = append(deadlinks, currentURL)
 			fmt.Println("Found a deadlink: ", currentURL)
 			fmt.Println("Server status: ", resp.Status)
-			fmt.Println("Crawling will continue... thank you for your patience")
+
+			resp.Body.Close()
+			continue
 		}
 
 		links, err := parseHTMLBody(resp.Body)
@@ -141,14 +147,15 @@ func crawl(startURL string) ([]string, error) {
 
 		currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
 		if err != nil {
-			return deadlinks, err
+			continue
 		}
 
 		for i := 0; i < len(links); i++ {
 
 			resolvedURL, err := currentPageURL.Parse(links[i])
 			if err != nil {
-				return deadlinks, err
+				deadlinks = append(deadlinks, links[i])
+				continue
 			}
 
 			// if the base hostname url is the same for both add it to the queue
@@ -161,6 +168,7 @@ func crawl(startURL string) ([]string, error) {
 				err := checkExternalLink(resolvedURL.String())
 				if err != nil {
 					deadlinks = append(deadlinks, resolvedURL.String())
+					continue
 				}
 			}
 		}
@@ -174,26 +182,46 @@ func checkExternalLink(link string) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
 
+	if 400 <= resp.StatusCode {
+		defer resp.Body.Close()
+		return fmt.Errorf("external link returned status: %s", resp.Status)
+	}
+
+	defer resp.Body.Close()
 	return nil
 }
 
 func main() {
-	url := "https://www.youtube.com/"
+	// webscrape crawl -url https://youtube.com
+	// webscrape help
+	fmt.Println("Welcome to WebScrape!\n To display the help commands type help\n")
 
-	resp, err := urlResponse(url)
-	if err != nil {
-		fmt.Println("Response Error: ", err)
-		return
-	}
-	defer resp.Body.Close()
-
-	links, err := parseHTMLBody(resp.Body)
-	if err != nil {
-		fmt.Println("Parse Error: ", err)
-		return
+	if len(os.Args) < 2 {
+		fmt.Print("usage: crawler command -flag value")
+		os.Exit(1)
 	}
 
-	fmt.Println("Links: ", links)
+	programName := os.Args[0]
+	fmt.Println(programName)
+
+	switch os.Args[1] {
+	case "crawl":
+		urlFlag := flag.NewFlagSet("url", flag.ExitOnError)
+		url := urlFlag.String("url", "", "Set a URL to begin")
+		urlFlag.Parse(os.Args[2:])
+		crawl(*url)
+
+	case "help":
+		fmt.Println("to run a command please follow this format")
+		fmt.Println("./crawler command -flag value")
+		fmt.Println("Known commands")
+		fmt.Println("********************")
+		fmt.Println(" - crawl: Use this command to find deadlinks\n./crawler crawl -url https://youtube.com\n")
+		fmt.Println("- help: Use this command to find commands and use cases\n./crawler help\n")
+
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
+		os.Exit(1)
+	}
 }
