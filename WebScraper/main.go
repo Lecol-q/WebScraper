@@ -64,12 +64,6 @@ func urlResponse(url string) (*http.Response, error) {
 		return nil, err
 	}
 
-	// any 400 and 500 responses are invalid
-	if 400 <= resp.StatusCode {
-		fmt.Println("Server status: ", resp.Status)
-		return resp, fmt.Errorf("dead link: %s returned %s", url, resp.Status)
-	}
-
 	fmt.Println("Server Status: ", resp.Status)
 	return resp, err
 }
@@ -100,11 +94,12 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 
 // use the other two functions with the web crawler
 // idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
-func crawl(startURL string) error {
+func crawl(startURL string) ([]string, error) {
+	deadlinks := []string{}
 	start, err := url.Parse(startURL)
 
 	if err != nil {
-		return err
+		return deadlinks, err
 	}
 
 	// initialize visited map
@@ -120,30 +115,40 @@ func crawl(startURL string) error {
 	for !queue.isEmpty() {
 		currentURL, err := queue.Dequeue()
 		if err != nil {
-			return err
+			return deadlinks, err
 		}
 
 		resp, err := urlResponse(currentURL)
+
 		if err != nil {
-			return err
+			return deadlinks, err
+		}
+
+		// any 400 and 500 responses are invalid
+		// build a deadlinks set
+		if 400 <= resp.StatusCode {
+			deadlinks = append(deadlinks, currentURL)
+			fmt.Println("Found a deadlink: ", currentURL)
+			fmt.Println("Server status: ", resp.Status)
+			fmt.Println("Crawling will continue... thank you for your patience")
 		}
 
 		links, err := parseHTMLBody(resp.Body)
 		resp.Body.Close()
 		if err != nil {
-			return err
+			return deadlinks, err
 		}
 
 		currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
 		if err != nil {
-			return err
+			return deadlinks, err
 		}
 
 		for i := 0; i < len(links); i++ {
 
 			resolvedURL, err := currentPageURL.Parse(links[i])
 			if err != nil {
-				return err
+				return deadlinks, err
 			}
 
 			// if the base hostname url is the same for both add it to the queue
@@ -155,13 +160,13 @@ func crawl(startURL string) error {
 			} else {
 				err := checkExternalLink(resolvedURL.String())
 				if err != nil {
-					return err
+					deadlinks = append(deadlinks, resolvedURL.String())
 				}
 			}
 		}
 	}
 
-	return nil
+	return deadlinks, nil
 }
 
 func checkExternalLink(link string) error {
@@ -175,7 +180,7 @@ func checkExternalLink(link string) error {
 }
 
 func main() {
-	url := "http://localhost:8080"
+	url := "https://www.youtube.com/"
 
 	resp, err := urlResponse(url)
 	if err != nil {
