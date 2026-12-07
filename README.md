@@ -374,8 +374,8 @@ other wise, return the 0th index of q.elements
 - [x] Added a `visited` map to prevent duplicate URLs.
 - [x] Implemented relative URL resolution using `net/url`.
 - [x] Added same-hostname filtering.
-- [ ] Add URL validation and HTTP response handling.
-- [ ] Improve error handling and external link reporting.
+- [x] Add URL validation and HTTP response handling.
+- [x] Improve error handling and external link reporting.
 
 ### Next Steps
 
@@ -446,6 +446,20 @@ Eventually, maintain separate records for:
 
 **Goal:** Build a reliable sequential web crawler before introducing concurrency or more advanced features.
 
+# Command-Line-Arguments
+Comamnds have been implemented
+
+the general structure is as followed:
+./crawler command -flag value
+
+Command list
+- help
+	- Use this command to find commands and use cases (./crawler help)
+- check
+	- Use this command to check a URL's response (./crawler check -url https://youtube.com)
+- crawl
+	- Use this command to find deadlinks (./crawler crawl -url https://youtube.com)
+
 # Useful Resources
 https://pkg.go.dev/net/http#hdr-Clients_and_Transports
 
@@ -460,6 +474,8 @@ https://www.geeksforgeeks.org/go-language/queue-in-go-language/
 https://www.geeksforgeeks.org/go-language/methods-in-golang/
 
 https://go.dev/pkg/net/url/?m=old#URL.ResolveReference
+
+https://zetcode.com/golang/commandlineargs/
 
 
 
