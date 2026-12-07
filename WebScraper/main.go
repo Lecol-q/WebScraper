@@ -200,7 +200,7 @@ func checkExternalLink(link string) error {
 func main() {
 	// webscrape crawl -url https://youtube.com
 	// webscrape help
-	fmt.Println("Welcome to WebScrape!\n To display the help commands type help\n")
+	fmt.Println("Welcome to WebScrape!\n To display commands do './crawler help'\n")
 
 	if len(os.Args) < 2 {
 		fmt.Print("usage: crawler command -flag value")
@@ -211,6 +211,12 @@ func main() {
 	fmt.Println(programName)
 
 	switch os.Args[1] {
+	case "check":
+		urlFlag := flag.NewFlagSet("url", flag.ExitOnError)
+		url := urlFlag.String("url", "", "Set a URL to check its response")
+		urlFlag.Parse(os.Args[2:])
+		urlResponse(*url)
+
 	case "crawl":
 		urlFlag := flag.NewFlagSet("url", flag.ExitOnError)
 		url := urlFlag.String("url", "", "Set a URL to begin")
@@ -222,7 +228,8 @@ func main() {
 		fmt.Println("./crawler command -flag value")
 		fmt.Println("Known commands")
 		fmt.Println("********************")
-		fmt.Println(" - crawl: Use this command to find deadlinks\n./crawler crawl -url https://youtube.com\n")
+		fmt.Println("- check: Use this command to check a URL's response\n ./crawler check -url https://youtube.com\n")
+		fmt.Println("- crawl: Use this command to find deadlinks\n./crawler crawl -url https://youtube.com\n")
 		fmt.Println("- help: Use this command to find commands and use cases\n./crawler help\n")
 
 	default:
