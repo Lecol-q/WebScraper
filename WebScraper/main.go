@@ -107,24 +107,21 @@ func crawl(startURL string) error {
 		return err
 	}
 
+	// initialize visited map
+	visited := make(map[string]bool)
+
 	// initialize queue
 	queue := Queue{}
 	queue.Enqueue(startURL)
 
-	// initialize visited map
-	visited := make(map[string]bool)
+	visited[startURL] = true
 	// run bfs
+	// while, since its easier to understand
 	for !queue.isEmpty() {
 		currentURL, err := queue.Dequeue()
 		if err != nil {
 			return err
 		}
-
-		if visited[currentURL] { // if it is visited we don't need to do anything just skip
-			continue
-		}
-
-		visited[currentURL] = true
 
 		resp, err := urlResponse(currentURL)
 		if err != nil {
@@ -137,11 +134,12 @@ func crawl(startURL string) error {
 			return err
 		}
 
+		currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
+		if err != nil {
+			return err
+		}
+
 		for i := 0; i < len(links); i++ {
-			currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
-			if err != nil {
-				return err
-			}
 
 			resolvedURL, err := currentPageURL.Parse(links[i])
 			if err != nil {
@@ -150,7 +148,10 @@ func crawl(startURL string) error {
 
 			// if the base hostname url is the same for both add it to the queue
 			if resolvedURL.Hostname() == start.Hostname() {
-				queue.Enqueue(resolvedURL.String())
+				if visited[resolvedURL.String()] != true {
+					visited[resolvedURL.String()] = true
+					queue.Enqueue(resolvedURL.String())
+				}
 			} else {
 				err := checkExternalLink(resolvedURL.String())
 				if err != nil {
