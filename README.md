@@ -363,8 +363,88 @@ func (q *Queue) peek() (string, error) {
 other wise, return the 0th index of q.elements
 
 
-# Design
-After taking a look at the functions section. The goal is to have `urlResponse(url string) (*http.Response, error)` to be called for each crawler. That way we can use it to determine at what point(s) contain dead links.
+## Next Steps – Go Web Crawler
+
+### Current Progress
+- [x] Implemented HTTP requests using `net/http`.
+- [x] Implemented HTML parsing using `golang.org/x/net/html`.
+- [x] Extracted `href` attributes from anchor elements.
+- [x] Implemented a struct-based queue.
+- [x] Implemented BFS crawling.
+- [x] Added a `visited` map to prevent duplicate URLs.
+- [x] Implemented relative URL resolution using `net/url`.
+- [x] Added same-hostname filtering.
+- [ ] Add URL validation and HTTP response handling.
+- [ ] Improve error handling and external link reporting.
+
+### Next Steps
+
+#### 1. URL Validation
+Before adding discovered links to the queue:
+- Check the URL scheme.
+- Only allow `http` and `https`.
+- Check that the resolved URL has a valid hostname.
+- Skip unsupported schemes such as `mailto:` and `javascript:`.
+- Consider handling empty or malformed links.
+
+Relevant Go documentation:
+- `net/url` – `url.URL`, `Parse()`, `Hostname()`, `Scheme`.
+
+#### 2. HTTP Response Handling
+Improve `urlResponse()` and `crawl()` to handle unsuccessful HTTP responses.
+
+Planned behavior:
+
+| Response | Expected behavior |
+|---|---|
+| HTTP 200 | Parse the HTML response. |
+| HTTP 301/302 | Follow redirects (handled by Go's default HTTP client). |
+| HTTP 400/404 | Record the failed URL and continue crawling. |
+| HTTP 500 | Record the server error and continue crawling. |
+| Request timeout | Record the failure and continue crawling. |
+| Invalid response | Skip parsing and record the failure. |
+
+Important considerations:
+- Check `resp.StatusCode`.
+- Remember that HTTP error status codes do not automatically produce Go errors.
+- Only parse successful HTML responses.
+- Check the `Content-Type` header to avoid parsing non-HTML content.
+- Always close response bodies using `defer` or another reliable cleanup approach.
+- Consider adding request timeouts.
+
+#### 3. External Link Checking
+Improve `checkExternalLink()`:
+- Check whether the external URL is reachable.
+- Record unsuccessful requests.
+- Avoid terminating the entire crawler when an external link fails.
+- Consider maintaining a slice of failed external links.
+
+#### 4. Error Tracking and Reporting
+Eventually, maintain separate records for:
+- Internal pages that failed.
+- External links that failed.
+- Invalid or unsupported URLs.
+- HTTP status codes associated with failures.
+
+### Suggested Implementation Order
+
+1. Implement URL scheme and hostname validation.
+2. Handle HTTP status codes.
+3. Handle non-HTML responses.
+4. Improve response body cleanup and request timeouts.
+5. Add failed-link tracking.
+6. Test against websites containing broken links and invalid URLs.
+7. Once the sequential crawler is reliable, explore Go concurrency with goroutines and channels.
+
+### Current Learning Focus
+- Go structs and receiver methods.
+- Pointers and interfaces (`io.Reader`).
+- HTTP requests and responses.
+- URL parsing and resolution.
+- Queues, maps, and BFS.
+- Error handling in Go.
+
+**Goal:** Build a reliable sequential web crawler before introducing concurrency or more advanced features.
 
 # Useful Resources
 https://pkg.go.dev/net/http#hdr-Clients_and_Transports
