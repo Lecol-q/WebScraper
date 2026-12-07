@@ -117,7 +117,100 @@ while queue is not empty:
             check external link without crawling it
 ```
 
-implementation details soon to come
+Full crawl function:
+```
+func crawl(startURL string) error {
+	start, err := url.Parse(startURL)
+
+	if err != nil {
+		return err
+	}
+
+	// initialize visited map
+	visited := make(map[string]bool)
+
+	// initialize queue
+	queue := Queue{}
+	queue.Enqueue(startURL)
+
+	visited[startURL] = true
+	// run bfs
+	// while, since its easier to understand
+	for !queue.isEmpty() {
+		currentURL, err := queue.Dequeue()
+		if err != nil {
+			return err
+		}
+
+		resp, err := urlResponse(currentURL)
+		if err != nil {
+			return err
+		}
+
+		links, err := parseHTMLBody(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			return err
+		}
+
+		currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
+		if err != nil {
+			return err
+		}
+
+		for i := 0; i < len(links); i++ {
+
+			resolvedURL, err := currentPageURL.Parse(links[i])
+			if err != nil {
+				return err
+			}
+
+			// if the base hostname url is the same for both add it to the queue
+			if resolvedURL.Hostname() == start.Hostname() {
+				if visited[resolvedURL.String()] != true {
+					visited[resolvedURL.String()] = true
+					queue.Enqueue(resolvedURL.String())
+				}
+			} else {
+				err := checkExternalLink(resolvedURL.String())
+				if err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	return nil
+}
+```
+
+As seen from above. The `crawl` function follows the pseudo-code
+
+We begin by parsing our starting url, this is important as you will see later. Parsing helps us break the URL into individual components such as the `u.Scheme` (https), `u.Host` (example.com), `u.Path` (/about), `u.RawQuery` (id=10)
+
+From here we will initialize a `visited` map to mark whether we have been to the URLs or not.
+
+Initialize the `Queue` that was made in the struct. We will add our first url the `startURL`
+
+We will mark a node seen while we enqueue. If you think about it, if we are going to a node, it will be seen, so we just mark it seen as we enqueue.
+
+We begin the "while" loop and will continue for as long as `!queue.isEmpty()`.
+We get the `currentURL` by dequeuing the element from the `queue`.
+
+we will pass the `currentURL` into the `urlResponse` function to get our response.
+
+if the response is good, we will pass that into our `parseHTMLBody` function. That function will return us all the links found from that `currentURL`.
+
+Now we can begin a loop for each link that was found from the `currentURL`
+
+Since certain URLs, especially those found in the same HTML project, can be set as `/about` or `/home` and may not contain a hostname, we must resolve each url and we can do that with the `Parse()` function from the `net/url` import. This function will help break the URL into individual components like mentioned at the start, `u.Scheme` (https), `u.Host` (example.com), `u.Path` (/about), `u.RawQuery` (id=10)
+
+once we do that, we can compare if the `resolvedURL.Hostname() == start.Hostname()`
+
+If the two hostnames are the same that means they belong to the same webpage. We can then mark the `resolvedURL` as seen and enqueue it.
+
+If not, then that means it is an external link and we will check that using the `checkExternalLink()` function.
+
 
 ## `func checkExternalLink(link string) error`
 - Helper function for when the `crawl` function resolves URLs that are not the same as the starting URL
