@@ -371,6 +371,31 @@ other wise, return the 0th index of q.elements
 - [] Update crawl
 	- This will be used for starting a crawl and coordinate when the jobs are done
 
+```
+worker:
+    for each URL received from jobs channel:
+        check HTTP response
+
+        if invalid:
+            record dead link
+            continue
+
+        parse HTML
+
+        for each discovered link:
+            resolve URL
+
+            if internal link:
+                check if visited
+                if not visited:
+                    mark visited
+                    send URL to jobs channel
+
+            if external link:
+                check external link
+                record dead link if invalid
+```
+
 ### Old Progress
 - [x] Implemented HTTP requests using `net/http`.
 - [x] Implemented HTML parsing using `golang.org/x/net/html`.
