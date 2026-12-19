@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sync"
 
 	"golang.org/x/net/html"
 )
@@ -97,27 +98,90 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 
 // this function will be used to handle concurrent tasks.
 // this will mainly be used to do the bfs from now on.
-func worker()
+func worker(channel chan string, lock *sync.Mutex, wg *sync.WaitGroup, visited map[string]bool, deadlinks []string, baseURL *url.URL) ([]string, error) {
+	defer wg.Done()
 
-// use the other two functions with the web crawler
-// idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
-func crawl(startURL string) ([]string, error) {
-	deadlinks := make([]string, 0)
-	start, err := url.Parse(startURL)
+	for task := range channel {
+		// check url response
+		resp, err := urlResponse(task)
 
-	if err != nil {
-		fmt.Println("Invalid starting URL")
-		return deadlinks, err
+		if err != nil {
+			fmt.Println("Invalid URL")
+			deadlinks = append(deadlinks, task)
+			continue
+		}
+
+		currentURL, err := url.Parse(task)
+
+		if err != nil {
+			fmt.Println("Invalid URL")
+			continue
+		}
+
+		// parse HTML
+		links, err := parseHTMLBody(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			return deadlinks, err
+		}
+
+		for i := 0; i < len(links); i++ {
+			resolvedURL, err := currentURL.Parse(links[i])
+			if err != nil {
+				deadlinks = append(deadlinks, links[i])
+				continue
+			}
+
+			// check if url has been visited
+			lock.Lock()
+			if visited[resolvedURL.String()] != true {
+				visited[resolvedURL.String()] = true
+				lock.Unlock()
+			} else {
+				lock.Unlock()
+				continue
+			}
+
+			// determine if url is external
+			if resolvedURL.Hostname() == baseURL.Hostname() {
+				channel <- resolvedURL.String()
+			} else {
+				err := checkExternalLink(resolvedURL.String())
+				if err != nil {
+					lock.Lock()
+					deadlinks = append(deadlinks, resolvedURL.String())
+					lock.Unlock()
+					continue
+				}
+			}
+		}
 	}
+	return deadlinks, nil
+}
+
+// use this function to start and manage workers
+func crawl(startURL string) ([]string, error) {
+	deadlinks := make([]string, 0) // final collection of deadlinks
 
 	// initialize visited map
 	visited := make(map[string]bool)
 
-	// initialize queue
-	queue := Queue{}
-	queue.Enqueue(startURL)
+	// getting baseURL for reference
+	baseURL, err := url.Parse(startURL)
 
+	// mutex, waitgroup, & channel
+	lock := new(sync.Mutex)
+	wg := new(sync.WaitGroup)
+	channel := make(chan string)
+
+	// start workers (configure later in arguments)
+	go worker(channel, lock, wg, visited, deadlinks, baseURL)
+	go worker(channel, lock, wg, visited, deadlinks, baseURL)
+	go worker(channel, lock, wg, visited, deadlinks, baseURL)
+
+	// pass urls into channel
 	visited[startURL] = true
+	channel <- startURL
 	// run bfs
 	// while, since its easier to understand
 	for !queue.isEmpty() {
