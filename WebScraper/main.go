@@ -95,6 +95,10 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 	return links, nil
 }
 
+// this function will be used to handle concurrent tasks.
+// this will mainly be used to do the bfs from now on.
+func worker()
+
 // use the other two functions with the web crawler
 // idea is to use BFS to traverse the urls. As seen in parseHTMLBody, we created tree nodes
 func crawl(startURL string) ([]string, error) {

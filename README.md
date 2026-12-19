@@ -366,6 +366,12 @@ other wise, return the 0th index of q.elements
 ## Next Steps – Go Web Crawler
 
 ### Current Progress
+- [] Implement goroutine workers.
+	- These workers will handle the BFS
+- [] Update crawl
+	- This will be used for starting a crawl and coordinate when the jobs are done
+
+### Old Progress
 - [x] Implemented HTTP requests using `net/http`.
 - [x] Implemented HTML parsing using `golang.org/x/net/html`.
 - [x] Extracted `href` attributes from anchor elements.
