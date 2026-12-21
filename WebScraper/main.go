@@ -118,6 +118,16 @@ func worker(channel chan string, lock *sync.Mutex, wg *sync.WaitGroup, visited m
 			continue
 		}
 
+		// any 400 and 500 responses are invalid
+		// build a deadlinks set
+		if 400 <= resp.StatusCode {
+			deadlinks = append(deadlinks, currentURL.String())
+			fmt.Println("Found a deadlink: ", currentURL)
+
+			resp.Body.Close()
+			continue
+		}
+
 		// parse HTML
 		links, err := parseHTMLBody(resp.Body)
 		resp.Body.Close()
@@ -169,6 +179,11 @@ func crawl(startURL string) ([]string, error) {
 	// getting baseURL for reference
 	baseURL, err := url.Parse(startURL)
 
+	if err != nil {
+		deadlinks = append(deadlinks, baseURL.String())
+		return deadlinks, err
+	}
+
 	// mutex, waitgroup, & channel
 	lock := new(sync.Mutex)
 	wg := new(sync.WaitGroup)
@@ -182,71 +197,12 @@ func crawl(startURL string) ([]string, error) {
 	// pass urls into channel
 	visited[startURL] = true
 	channel <- startURL
-	// run bfs
-	// while, since its easier to understand
-	for !queue.isEmpty() {
-		currentURL, err := queue.Dequeue()
-		if err != nil {
-			return deadlinks, err
-		}
 
-		resp, err := urlResponse(currentURL)
+	// determine if jobs are workers/jobs are completed
+	for len(channel) == 0 && 
 
-		if err != nil {
-			deadlinks = append(deadlinks, currentURL)
-			continue
-		}
 
-		// any 400 and 500 responses are invalid
-		// build a deadlinks set
-		if 400 <= resp.StatusCode {
-			deadlinks = append(deadlinks, currentURL)
-			fmt.Println("Found a deadlink: ", currentURL)
-
-			resp.Body.Close()
-			continue
-		}
-
-		links, err := parseHTMLBody(resp.Body)
-		resp.Body.Close()
-		if err != nil {
-			return deadlinks, err
-		}
-
-		currentPageURL, err := url.Parse(currentURL) // used to resolve the links on the current page
-		if err != nil {
-			continue
-		}
-
-		for i := 0; i < len(links); i++ {
-
-			resolvedURL, err := currentPageURL.Parse(links[i])
-			if err != nil {
-				deadlinks = append(deadlinks, links[i])
-				continue
-			}
-
-			// if the base hostname url is the same for both add it to the queue
-			if resolvedURL.Hostname() == start.Hostname() {
-				if visited[resolvedURL.String()] != true {
-					visited[resolvedURL.String()] = true
-					queue.Enqueue(resolvedURL.String())
-				}
-			} else {
-				if visited[resolvedURL.String()] != true {
-					visited[resolvedURL.String()] = true
-					err := checkExternalLink(resolvedURL.String())
-
-					if err != nil {
-						visited[resolvedURL.String()] = true
-						deadlinks = append(deadlinks, resolvedURL.String())
-						continue
-					}
-				}
-			}
-		}
-	}
-
+	// return
 	return deadlinks, nil
 }
 
