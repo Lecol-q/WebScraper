@@ -134,31 +134,31 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 
 // use this function to start and manage workers
 func crawl(startURL string) ([]string, error) {
-	deadlinks := make([]string, 0) // final collection of deadlinks
-
-	// initialize visited map
-	visited := make(map[string]bool)
+	crawler := &Crawler{
+		pending:   1,
+		visited:   make(map[string]bool),
+		deadlinks: make([]string, 0),
+	}
 
 	// getting baseURL for reference
 	baseURL, err := url.Parse(startURL)
 
 	if err != nil {
-		deadlinks = append(deadlinks, baseURL.String())
-		return deadlinks, err
+		crawler.deadlinks = append(crawler.deadlinks, baseURL.String())
+		return crawler.deadlinks, err
 	}
 
 	// mutex, waitgroup, & channel
-	lock := new(sync.Mutex)
 	wg := new(sync.WaitGroup)
 	channel := make(chan string)
 
 	// start workers (configure later in arguments)
-	go worker(channel, lock, wg, visited, deadlinks, baseURL)
-	go worker(channel, lock, wg, visited, deadlinks, baseURL)
-	go worker(channel, lock, wg, visited, deadlinks, baseURL)
+	go worker(crawler, channel, wg, baseURL)
+	go worker(crawler, channel, wg, baseURL)
+	go worker(crawler, channel, wg, baseURL)
 
 	// pass urls into channel
-	visited[startURL] = true
+	crawler.visited[startURL] = true
 	channel <- startURL
 
 	// determine if jobs are workers/jobs are completed
@@ -167,7 +167,7 @@ func crawl(startURL string) ([]string, error) {
 	}
 
 	// return
-	return deadlinks, nil
+	return crawler.deadlinks, nil
 }
 
 func checkExternalLink(link string) error {
