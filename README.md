@@ -508,6 +508,8 @@ https://go.dev/pkg/net/url/?m=old#URL.ResolveReference
 
 https://zetcode.com/golang/commandlineargs/
 
+https://victoriametrics.com/blog/go-sync-cond/
+
 
 
 #
