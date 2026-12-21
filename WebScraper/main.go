@@ -61,7 +61,7 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 
 // this function will be used to handle concurrent tasks.
 // this will mainly be used to do the bfs from now on.
-func worker(channel chan string, lock *sync.Mutex, wg *sync.WaitGroup, visited map[string]bool, deadlinks []string, baseURL *url.URL) ([]string, error) {
+func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.URL) ([]string, error) {
 	defer wg.Done()
 
 	for task := range channel {
@@ -70,7 +70,7 @@ func worker(channel chan string, lock *sync.Mutex, wg *sync.WaitGroup, visited m
 
 		if err != nil {
 			fmt.Println("Invalid URL")
-			deadlinks = append(deadlinks, task)
+			c.deadlinks = append(c.deadlinks, task)
 			continue
 		}
 
@@ -84,7 +84,7 @@ func worker(channel chan string, lock *sync.Mutex, wg *sync.WaitGroup, visited m
 		// any 400 and 500 responses are invalid
 		// build a deadlinks set
 		if 400 <= resp.StatusCode {
-			deadlinks = append(deadlinks, currentURL.String())
+			c.deadlinks = append(c.deadlinks, currentURL.String())
 			fmt.Println("Found a deadlink: ", currentURL)
 
 			resp.Body.Close()
@@ -95,23 +95,23 @@ func worker(channel chan string, lock *sync.Mutex, wg *sync.WaitGroup, visited m
 		links, err := parseHTMLBody(resp.Body)
 		resp.Body.Close()
 		if err != nil {
-			return deadlinks, err
+			return c.deadlinks, err
 		}
 
 		for i := 0; i < len(links); i++ {
 			resolvedURL, err := currentURL.Parse(links[i])
 			if err != nil {
-				deadlinks = append(deadlinks, links[i])
+				c.deadlinks = append(c.deadlinks, links[i])
 				continue
 			}
 
 			// check if url has been visited
-			lock.Lock()
-			if visited[resolvedURL.String()] != true {
-				visited[resolvedURL.String()] = true
-				lock.Unlock()
+			c.mu.Lock()
+			if c.visited[resolvedURL.String()] != true {
+				c.visited[resolvedURL.String()] = true
+				c.mu.Unlock()
 			} else {
-				lock.Unlock()
+				c.mu.Unlock()
 				continue
 			}
 
@@ -121,15 +121,15 @@ func worker(channel chan string, lock *sync.Mutex, wg *sync.WaitGroup, visited m
 			} else {
 				err := checkExternalLink(resolvedURL.String())
 				if err != nil {
-					lock.Lock()
-					deadlinks = append(deadlinks, resolvedURL.String())
-					lock.Unlock()
+					c.mu.Lock()
+					c.deadlinks = append(c.deadlinks, resolvedURL.String())
+					c.mu.Unlock()
 					continue
 				}
 			}
 		}
 	}
-	return deadlinks, nil
+	return c.deadlinks, nil
 }
 
 // use this function to start and manage workers
