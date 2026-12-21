@@ -89,7 +89,7 @@ Now into the parsing. We will Iterate over every tree node for HTML elements. If
 
 Once the loop finishes, we can return every link we have seen and return nil for the error.
 
-## Crawl Function
+## Crawl Function (Currently outdated documentation)
 
 Here is the idea for the algorithm. It uses BFS to traverse
 
@@ -272,7 +272,7 @@ type Queue struct {
 }
 ```
 
-**Details for `type Queue struct`**
+**Details for `type Queue struct`(deprecated)**
 
 The Queue takes a slice of strings called elements, which in this case will hold the URLs from parsing.
 
@@ -303,7 +303,7 @@ func (q *Queue) Enqueue(elem string) {
 }
 ```
 
-**Details for `func (q *Queue) Enqueue(elem string)`**
+**Details for `func (q *Queue) Enqueue(elem string)` (deprecated)**
 the method will append the input `elem` into q.elements (Queue's elements slice)
 
 ## `func (q *Queue) Dequeue() (string, error)`
