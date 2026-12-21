@@ -12,6 +12,13 @@ import (
 	"golang.org/x/net/html"
 )
 
+type Crawler struct {
+	mu        sync.Mutex
+	pending   int
+	visited   map[string]bool
+	deadlinks []string
+}
+
 // if the reponse is valid, we can then return and
 // pass into a parser
 func urlResponse(url string) (*http.Response, error) {
