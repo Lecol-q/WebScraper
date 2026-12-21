@@ -158,11 +158,13 @@ func crawl(startURL string) ([]string, error) {
 	go worker(crawler, channel, wg, baseURL)
 
 	// pass urls into channel
+	crawler.pending += 1
 	crawler.visited[startURL] = true
 	channel <- startURL
 
 	// determine if jobs are workers/jobs are completed
-	for len(channel) == 0 {
+	for len(channel) == 0 && crawler.pending != 0 {
+		wg.Wait()
 
 	}
 
