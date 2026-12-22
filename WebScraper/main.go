@@ -162,12 +162,6 @@ func crawl(startURL string) ([]string, error) {
 	crawler.visited[startURL] = true
 	channel <- startURL
 
-	// determine if jobs are workers/jobs are completed
-	for len(channel) == 0 && crawler.pending != 0 {
-		wg.Wait()
-
-	}
-
 	// return
 	return crawler.deadlinks, nil
 }
