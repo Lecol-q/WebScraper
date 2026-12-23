@@ -61,7 +61,7 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 
 // this function will be used to handle concurrent tasks.
 // this will mainly be used to do the bfs from now on.
-func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.URL) ([]string, error) {
+func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.URL, done chan struct{}) {
 	defer wg.Done()
 
 	for task := range channel {
@@ -70,7 +70,13 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 
 		if err != nil {
 			fmt.Println("Invalid URL")
+			c.mu.Lock()
 			c.deadlinks = append(c.deadlinks, task)
+			c.pending--
+			c.mu.Unlock()
+
+			done <- struct{}{}
+
 			continue
 		}
 
@@ -78,16 +84,31 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 
 		if err != nil {
 			fmt.Println("Invalid URL")
+			c.mu.Lock()
+			c.pending--
+			c.mu.Unlock()
+
+			done <- struct{}{}
+
 			continue
 		}
 
 		// any 400 and 500 responses are invalid
 		// build a deadlinks set
 		if 400 <= resp.StatusCode {
+			c.mu.Lock()
 			c.deadlinks = append(c.deadlinks, currentURL.String())
+			c.mu.Unlock()
 			fmt.Println("Found a deadlink: ", currentURL)
 
 			resp.Body.Close()
+
+			c.mu.Lock()
+			c.pending--
+			c.mu.Unlock()
+
+			done <- struct{}{}
+
 			continue
 		}
 
@@ -95,13 +116,21 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 		links, err := parseHTMLBody(resp.Body)
 		resp.Body.Close()
 		if err != nil {
-			return c.deadlinks, err
+			c.mu.Lock()
+			c.pending--
+			c.mu.Unlock()
+
+			done <- struct{}{}
+
+			continue
 		}
 
 		for i := 0; i < len(links); i++ {
 			resolvedURL, err := currentURL.Parse(links[i])
 			if err != nil {
+				c.mu.Lock()
 				c.deadlinks = append(c.deadlinks, links[i])
+				c.mu.Unlock()
 				continue
 			}
 
@@ -117,6 +146,9 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 
 			// determine if url is external
 			if resolvedURL.Hostname() == baseURL.Hostname() {
+				c.mu.Lock()
+				c.pending += 1
+				c.mu.Unlock()
 				channel <- resolvedURL.String()
 			} else {
 				err := checkExternalLink(resolvedURL.String())
@@ -124,12 +156,18 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 					c.mu.Lock()
 					c.deadlinks = append(c.deadlinks, resolvedURL.String())
 					c.mu.Unlock()
+
 					continue
 				}
 			}
 		}
+
+		c.mu.Lock()
+		c.pending--
+		c.mu.Unlock()
+
+		done <- struct{}{}
 	}
-	return c.deadlinks, nil
 }
 
 // use this function to start and manage workers
@@ -139,6 +177,8 @@ func crawl(startURL string) ([]string, error) {
 		visited:   make(map[string]bool),
 		deadlinks: make([]string, 0),
 	}
+
+	done := make(chan struct{})
 
 	// getting baseURL for reference
 	baseURL, err := url.Parse(startURL)
@@ -153,14 +193,30 @@ func crawl(startURL string) ([]string, error) {
 	channel := make(chan string)
 
 	// start workers (configure later in arguments)
-	go worker(crawler, channel, wg, baseURL)
-	go worker(crawler, channel, wg, baseURL)
-	go worker(crawler, channel, wg, baseURL)
+	go worker(crawler, channel, wg, baseURL, done)
+	go worker(crawler, channel, wg, baseURL, done)
+	go worker(crawler, channel, wg, baseURL, done)
 
 	// pass urls into channel
 	crawler.pending += 1
 	crawler.visited[startURL] = true
 	channel <- startURL
+
+	for {
+		<-done
+
+		// check pending
+		crawler.mu.Lock()
+		pending := crawler.pending
+		crawler.mu.Unlock()
+
+		if pending > 0 {
+			continue
+		}
+		break
+	}
+
+	wg.Wait()
 
 	// return
 	return crawler.deadlinks, nil
