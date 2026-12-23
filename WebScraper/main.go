@@ -173,7 +173,7 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 // use this function to start and manage workers
 func crawl(startURL string) ([]string, error) {
 	crawler := &Crawler{
-		pending:   1,
+		pending:   0,
 		visited:   make(map[string]bool),
 		deadlinks: make([]string, 0),
 	}
@@ -190,6 +190,8 @@ func crawl(startURL string) ([]string, error) {
 
 	// mutex, waitgroup, & channel
 	wg := new(sync.WaitGroup)
+	wg.Add(3)
+
 	channel := make(chan string)
 
 	// start workers (configure later in arguments)
@@ -198,7 +200,7 @@ func crawl(startURL string) ([]string, error) {
 	go worker(crawler, channel, wg, baseURL, done)
 
 	// pass urls into channel
-	crawler.pending += 1
+	crawler.pending++
 	crawler.visited[startURL] = true
 	channel <- startURL
 
@@ -216,6 +218,7 @@ func crawl(startURL string) ([]string, error) {
 		break
 	}
 
+	close(channel)
 	wg.Wait()
 
 	// return
