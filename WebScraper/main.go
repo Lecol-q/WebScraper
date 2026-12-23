@@ -61,10 +61,10 @@ func parseHTMLBody(body io.Reader) ([]string, error) {
 
 // this function will be used to handle concurrent tasks.
 // this will mainly be used to do the bfs from now on.
-func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.URL, done chan struct{}) {
+func worker(c *Crawler, jobs chan string, discovered chan string, wg *sync.WaitGroup, baseURL *url.URL, done chan struct{}) {
 	defer wg.Done()
 
-	for task := range channel {
+	for task := range jobs {
 		// check url response
 		resp, err := urlResponse(task)
 
@@ -149,7 +149,7 @@ func worker(c *Crawler, channel chan string, wg *sync.WaitGroup, baseURL *url.UR
 				c.mu.Lock()
 				c.pending += 1
 				c.mu.Unlock()
-				channel <- resolvedURL.String()
+				discovered <- resolvedURL.String()
 			} else {
 				err := checkExternalLink(resolvedURL.String())
 				if err != nil {
@@ -188,37 +188,52 @@ func crawl(startURL string) ([]string, error) {
 		return crawler.deadlinks, err
 	}
 
-	// mutex, waitgroup, & channel
+	// mutex, waitgroup, & jobs
 	wg := new(sync.WaitGroup)
 	wg.Add(3)
 
-	channel := make(chan string)
+	jobs := make(chan string)
+	discovered := make(chan string)
 
 	// start workers (configure later in arguments)
-	go worker(crawler, channel, wg, baseURL, done)
-	go worker(crawler, channel, wg, baseURL, done)
-	go worker(crawler, channel, wg, baseURL, done)
+	go worker(crawler, jobs, discovered, wg, baseURL, done)
+	go worker(crawler, jobs, discovered, wg, baseURL, done)
+	go worker(crawler, jobs, discovered, wg, baseURL, done)
 
-	// pass urls into channel
+	// pass urls into jobs
 	crawler.pending++
 	crawler.visited[startURL] = true
-	channel <- startURL
+	jobs <- startURL
+
+	var nextURL string
 
 	for {
-		<-done
+		var jobChannel chan string
 
-		// check pending
-		crawler.mu.Lock()
-		pending := crawler.pending
-		crawler.mu.Unlock()
-
-		if pending > 0 {
-			continue
+		if nextURL != "" {
+			jobChannel = jobs
 		}
-		break
+
+		select {
+		case url := <-discovered:
+			nextURL = url
+
+		case jobChannel <- nextURL:
+			nextURL = ""
+
+		case <-done:
+			// check pending
+			crawler.mu.Lock()
+			pending := crawler.pending
+			crawler.mu.Unlock()
+
+			if pending == 0 {
+				break
+			}
+		}
 	}
 
-	close(channel)
+	close(jobs)
 	wg.Wait()
 
 	// return

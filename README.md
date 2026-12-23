@@ -510,6 +510,8 @@ https://zetcode.com/golang/commandlineargs/
 
 https://victoriametrics.com/blog/go-sync-cond/
 
+https://www.geeksforgeeks.org/go-language/select-statement-in-go-language/
+
 
 
 #
