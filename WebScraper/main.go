@@ -178,7 +178,7 @@ func crawl(startURL string) ([]string, error) {
 		deadlinks: make([]string, 0),
 	}
 
-	done := make(chan struct{})
+	done := make(chan struct{}, 3)
 
 	// getting baseURL for reference
 	baseURL, err := url.Parse(startURL)
@@ -203,10 +203,10 @@ func crawl(startURL string) ([]string, error) {
 	// pass urls into jobs
 	crawler.pending++
 	crawler.visited[startURL] = true
-	jobs <- startURL
 
-	var nextURL string
+	var nextURL string = startURL
 
+crawlLoop:
 	for {
 		var jobChannel chan string
 
@@ -228,7 +228,7 @@ func crawl(startURL string) ([]string, error) {
 			crawler.mu.Unlock()
 
 			if pending == 0 {
-				break
+				break crawlLoop
 			}
 		}
 	}
