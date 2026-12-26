@@ -1,0 +1,4 @@
+run,crawler,url,seconds,status,exit_code
+1,sequential,http://localhost:8080,1.363360,ok,0
+2,sequential,http://localhost:8080,0.842233,ok,0
+3,sequential,http://localhost:8080,0.831418,ok,0
