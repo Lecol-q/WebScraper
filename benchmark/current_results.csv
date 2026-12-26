@@ -1,0 +1,4 @@
+run,crawler,url,seconds,status,exit_code
+1,concurrent,http://localhost:8080,0.859885,ok,0
+2,concurrent,http://localhost:8080,0.546670,ok,0
+3,concurrent,http://localhost:8080,0.653391,ok,0

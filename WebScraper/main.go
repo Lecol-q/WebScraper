@@ -204,22 +204,24 @@ func crawl(startURL string) ([]string, error) {
 	crawler.pending++
 	crawler.visited[startURL] = true
 
-	var nextURL string = startURL
+	queue := []string{startURL}
 
 crawlLoop:
 	for {
 		var jobChannel chan string
+		var nextURL string
 
-		if nextURL != "" {
+		if len(queue) > 0 {
 			jobChannel = jobs
+			nextURL = queue[0]
 		}
 
 		select {
 		case url := <-discovered:
-			nextURL = url
+			queue = append(queue, url)
 
 		case jobChannel <- nextURL:
-			nextURL = ""
+			queue = queue[1:]
 
 		case <-done:
 			// check pending

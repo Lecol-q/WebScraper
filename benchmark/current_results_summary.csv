@@ -1,0 +1,2 @@
+crawler,count,mean_seconds,median_seconds,stdev_seconds,min_seconds,max_seconds
+concurrent,3,0.6866485832918746,0.6533910419675522,0.1592337444465947,0.5466700829565525,0.8598846249515191
